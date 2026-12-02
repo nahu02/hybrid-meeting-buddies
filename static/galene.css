@@ -1510,6 +1510,23 @@ header .collapse:hover {
     cursor: pointer;
 }
 
+/* Visual cue for a buzz from the assigned remote (see gotBuzz in
+   galene.js); it also covers phones without the Vibration API. */
+body.buzzed::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 2147483646;
+    border: 12px solid #f5a623;
+    pointer-events: none;
+    animation: buzz-flash 600ms ease-out forwards;
+}
+
+@keyframes buzz-flash {
+    0%, 50% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
 .audio-route-toast {
     position: fixed;
     z-index: 2147483647;

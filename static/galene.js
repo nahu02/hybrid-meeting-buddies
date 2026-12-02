@@ -783,10 +783,10 @@ getSelectElement('roleselect').onchange = function (e) {
     setRole(this.value, true);
 };
 
-let audioRouteToastTimer = null;
+let statusToastTimer = null;
 let knownAudioRoutes = new Map();
 
-function showAudioRouteToast(message) {
+function showStatusToast(message) {
     let toast = document.getElementById('audio-route-toast');
     if (!toast) {
         toast = document.createElement('div');
@@ -797,10 +797,10 @@ function showAudioRouteToast(message) {
         document.body.appendChild(toast);
     }
     toast.textContent = message;
-    if (audioRouteToastTimer) clearTimeout(audioRouteToastTimer);
-    audioRouteToastTimer = setTimeout(() => {
+    if (statusToastTimer) clearTimeout(statusToastTimer);
+    statusToastTimer = setTimeout(() => {
         toast.remove();
-        audioRouteToastTimer = null;
+        statusToastTimer = null;
     }, 5000);
 }
 
@@ -814,12 +814,12 @@ function notifyLeaderOfAudioRoute(id, user) {
         user.data.assignedTo && serverConnection.users[user.data.assignedTo];
     let remoteName = remote?.username || 'your buddy';
     if (audioRouteFor(user) === 'leader') {
-        showAudioRouteToast(
+        showStatusToast(
             `Passing ${remoteName}'s audio through your device`,
         );
     } else {
         let buddyName = user.username || 'buddy';
-        showAudioRouteToast(
+        showStatusToast(
             `Passing ${remoteName};s audio through ${buddyName} device`,
         );
     }
@@ -836,8 +836,43 @@ getButtonElement('audioroutebutton').onclick = function (e) {
         data.assignedTo && serverConnection.users[data.assignedTo];
     let remoteName = assignedUser?.username || 'your buddy';
     let destination = audioRoute === 'leader' ? 'TV' : 'phone';
-    showAudioRouteToast(`Passing ${remoteName}'s audio through ${destination}`);
+    showStatusToast(`Passing ${remoteName}'s audio through ${destination}`);
 };
+
+const buzzDurationMs = 300;
+const buzzCooldownMs = 1000;
+
+// A remote buzzes its buddy device with a targeted usermessage; the
+// server relays it unchanged (see the "usermessage" case in handleClientMessage).
+getButtonElement('buzzbutton').onclick = function (e) {
+    e.preventDefault();
+    let assignedTo = ownUserData().assignedTo;
+    if (!assignedTo) return;
+    serverConnection.userMessage('buzz', assignedTo, null);
+    let buddyName = serverConnection.users[assignedTo]?.username || 'your buddy';
+    showStatusToast(`Buzzed ${buddyName}`);
+    let button = this;
+    button.disabled = true;
+    setTimeout(() => (button.disabled = false), buzzCooldownMs);
+};
+
+/**
+ * Vibrates this buddy device and flashes the screen, because the
+ * Vibration API is missing on some phones (notably iOS Safari).
+ */
+function gotBuzz() {
+    if (typeof navigator.vibrate === 'function')
+        navigator.vibrate(buzzDurationMs);
+    document.body.classList.remove('buzzed');
+    // force a reflow so that the animation restarts on repeated buzzes
+    void document.body.offsetWidth;
+    document.body.classList.add('buzzed');
+}
+
+document.body.addEventListener('animationend', (e) => {
+    if (e.animationName === 'buzz-flash')
+        document.body.classList.remove('buzzed');
+});
 
 getButtonElement('flipcamerabutton').onclick = function (e) {
     e.preventDefault();
@@ -908,6 +943,7 @@ function setButtonsVisibility() {
     setVisibility('preprocessingform', !managedAudioRole);
     setVisibility('hqaudioform', !managedAudioRole);
     setVisibility('startassignmentsbutton', !!connected && role === 'leader');
+    setVisibility('buzzbutton', !!connected && role === 'remote' && assigned);
     setVisibility(
         'audioroutebutton',
         !!connected && role === 'buddyDevice' && assigned,
@@ -1527,7 +1563,7 @@ async function setUpStream(c, stream) {
                 p.encodings = encodings;
                 tr.sender.setParameters(p);
             }
-        } catch (e) {}
+        } catch (e) { }
     }
 
     // c.stream might be different from stream if there's a filter
@@ -1638,8 +1674,8 @@ async function addLocalMedia(localId) {
     let video = settings.facingMode
         ? { facingMode: { ideal: settings.facingMode } }
         : settings.video
-          ? { deviceId: settings.video }
-          : false;
+            ? { deviceId: settings.video }
+            : false;
 
     if (video) {
         let resolution = settings.resolution;
@@ -1730,9 +1766,9 @@ async function addShareMedia() {
         if (isSafari()) {
             let ok = confirm(
                 'Screen sharing in Safari is broken.  ' +
-                    'It will work at first, ' +
-                    'but then your video will randomly freeze.  ' +
-                    'Are you sure that you wish to enable screensharing?',
+                'It will work at first, ' +
+                'but then your video will randomly freeze.  ' +
+                'Are you sure that you wish to enable screensharing?',
             );
             if (!ok) return;
         }
@@ -2973,8 +3009,8 @@ async function gotJoined(
             joinedSuccessfully = false;
             setChangePassword(
                 pwAuth &&
-                    !!groupStatus.canChangePassword &&
-                    serverConnection.username,
+                !!groupStatus.canChangePassword &&
+                serverConnection.username,
             );
             openSafariStream();
             if (kind === 'change') {
@@ -3329,6 +3365,19 @@ function gotUserMessage(
                 ? 'address ' + message.address
                 : 'unknown address';
             localMessage(`User ${message.id} has ${u} and ${a}.`);
+            break;
+        }
+        case 'buzz': {
+            // Not privileged: any participant may send it, so only accept
+            // it from our assigned remote.  The server rejects messages
+            // whose source isn't the sender's own id, so id is trustworthy.
+            if (joinedRole() !== 'buddyDevice') return;
+            let assignedTo = ownUserData().assignedTo;
+            if (!assignedTo || id !== assignedTo) {
+                console.warn(`Ignoring buzz from ${id}`);
+                return;
+            }
+            gotBuzz();
             break;
         }
         default:
@@ -4275,10 +4324,10 @@ async function start() {
     let initialRole = validRoles.includes(queryData.role)
         ? queryData.role
         : parms.has('role')
-          ? 'remote'
-          : validRoles.includes(savedRole)
-            ? savedRole
-            : 'remote';
+            ? 'remote'
+            : validRoles.includes(savedRole)
+                ? savedRole
+                : 'remote';
     setRole(initialRole, false);
     updateRoleURL();
 
