@@ -3269,6 +3269,8 @@ function gotUserMessage(
             // Toastify positions itself by setting inline styles, which this
             // page's Content-Security-Policy blocks; the CSS class positions
             // this notice without inline styles.
+            // Deliberately not dismissable: it stays until this client is
+            // assigned (see updateRoleClasses).
             let toast = document.getElementById('assignment-toast');
             if (!toast) {
                 toast = document.createElement('div');
@@ -3281,14 +3283,6 @@ function gotUserMessage(
                 link.target = '_blank';
                 link.rel = 'noopener noreferrer';
                 toast.appendChild(link);
-
-                let close = document.createElement('button');
-                close.type = 'button';
-                close.className = 'assignment-toast-close';
-                close.setAttribute('aria-label', 'Dismiss assignment link');
-                close.textContent = '×';
-                close.addEventListener('click', () => toast.remove());
-                toast.appendChild(close);
                 document.body.appendChild(toast);
             }
             let link = document.getElementById('assignment-toast-link');

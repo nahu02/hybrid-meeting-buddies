@@ -1501,15 +1501,6 @@ header .collapse:hover {
     text-decoration: underline;
 }
 
-.assignment-toast-close {
-    border: 0;
-    padding: 0 0.25rem;
-    background: transparent;
-    color: inherit;
-    font-size: 1.25rem;
-    cursor: pointer;
-}
-
 /* Visual cue for a buzz from the assigned remote (see gotBuzz in
    galene.js); it also covers phones without the Vibration API. */
 body.buzzed::after {
