@@ -806,15 +806,8 @@ h1 {
     display: none !important;
 }
 
-body.role-buddyDevice.unassigned #video-container {
-    display: none !important;
-}
-
-body.role-buddyDevice.unassigned #peers {
-    display: none !important;
-}
-
-body.role-buddyDevice.assigned #video-container {
+/* Also before assignment: the self-preview shows under the waiting notice. */
+body.role-buddyDevice #video-container {
     position: fixed;
     top: 56px;
     right: 0;
@@ -827,8 +820,8 @@ body.role-buddyDevice.assigned #video-container {
     overflow: hidden;
 }
 
-body.role-buddyDevice.assigned #expand-video,
-body.role-buddyDevice.assigned #peers {
+body.role-buddyDevice #expand-video,
+body.role-buddyDevice #peers {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -852,6 +845,14 @@ body.role-buddyDevice.assigned #peers {
     color: #555;
     font-size: 1.25rem;
     text-align: center;
+}
+
+/* Over the (dark) video area, when the self-preview is showing. */
+body.role-buddyDevice #video-container:not(.invisible) + .buddy-waiting:not(.invisible) {
+    position: relative;
+    z-index: calc(var(--z-peers) + 1);
+    color: #ddd;
+    pointer-events: none;
 }
 
 body.role-buddyDevice.assigned #peers .peer-fullscreen {
@@ -879,20 +880,21 @@ body.role-buddyDevice.assigned #peers .peer-fullscreen .media {
     visibility: visible !important;
 }
 
-/* On an assigned remote's screen, give the buddy's room camera the leading
-   row (landscape) or leading column (portrait); other streams remain smaller. */
-body.role-remote.assigned #peers .peer-buddy-priority,
-body.role-remote.assigned #peers .peer:not(.peer-buddy-priority):not(.peer-hidden) {
+/* resizePeers sets .focus-layout and its grid; tiles fill their cells. */
+#peers.focus-layout > .peer:not(.peer-hidden):not(.peer-self-preview) {
     min-width: 0;
     min-height: 0;
     margin: 0;
     display: grid;
+    /* Definite tracks: with an implicit auto row, the video's height: 100%
+       doesn't resolve and the video overflows (is cropped). */
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     place-items: center;
     overflow: hidden;
 }
 
-body.role-remote.assigned #peers .peer-buddy-priority .media,
-body.role-remote.assigned #peers .peer:not(.peer-buddy-priority) .media {
+#peers.focus-layout > .peer:not(.peer-self-preview) .media {
     width: 100%;
     height: 100%;
     max-width: 100%;
@@ -901,7 +903,8 @@ body.role-remote.assigned #peers .peer:not(.peer-buddy-priority) .media {
     object-fit: contain;
 }
 
-body.role-buddyDevice.assigned #peers .peer-buddy-preview {
+/* Own camera as a corner preview, for every role (set in setMedia). */
+#peers .peer-self-preview {
     position: absolute;
     z-index: 3;
     top: auto;
@@ -915,7 +918,8 @@ body.role-buddyDevice.assigned #peers .peer-buddy-preview {
     max-width: 240px;
     max-height: 180px;
     margin: 0;
-    display: grid !important;
+    /* not !important, so that .peer-video-muted still hides it */
+    display: grid;
     place-items: center;
     border: 2px solid rgb(255 255 255 / 85%);
     border-radius: 8px;
@@ -924,7 +928,7 @@ body.role-buddyDevice.assigned #peers .peer-buddy-preview {
     overflow: hidden;
 }
 
-body.role-buddyDevice.assigned #peers .peer-buddy-preview .media {
+#peers .peer-self-preview .media {
     width: 100%;
     height: 100%;
     max-width: 100%;
@@ -933,9 +937,9 @@ body.role-buddyDevice.assigned #peers .peer-buddy-preview .media {
     object-fit: contain;
 }
 
-body.role-buddyDevice.assigned #peers .peer-buddy-preview > .video-controls,
-body.role-buddyDevice.assigned #peers .peer-buddy-preview > .top-video-controls,
-body.role-buddyDevice.assigned #peers .peer-buddy-preview > .label {
+#peers .peer-self-preview > .video-controls,
+#peers .peer-self-preview > .top-video-controls,
+#peers .peer-self-preview > .label {
     display: none !important;
 }
 
